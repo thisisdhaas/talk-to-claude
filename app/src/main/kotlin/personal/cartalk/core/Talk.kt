@@ -66,8 +66,13 @@ class Talk(
     }
 
     /** What is known about one conversation. */
-    private inner class Chat(val fresh: Boolean) {
+    private inner class Chat(val fresh: Boolean, title: String?) {
         val startedAt = now()
+
+        /** Set for a chat the driver picked by name. Null once it has been opened. */
+        var finder = title?.let { Finder(phone, now, log, it) }
+        val picked = title != null
+        var pickedAt: Long? = null
 
         /** When Claude was opened, or null while that is still going on. */
         var openedAt: Long? = null
@@ -87,7 +92,7 @@ class Talk(
         fun alive(screen: ClaudeScreen): Boolean {
             val call = audio.callSound
             val microphone = audio.microphoneOpen
-            val adopt = !fresh && voice == Voice.NONE && screen.voiceOpen && !audio.inPhoneCall
+            val adopt = !fresh && !picked && voice == Voice.NONE && screen.voiceOpen && !audio.inPhoneCall
             callBefore = callBefore && call && !adopt
             microphoneBefore = microphoneBefore && microphone && !adopt
             return (call && !callBefore) || (microphone && !microphoneBefore)
@@ -99,15 +104,20 @@ class Talk(
             return inCar && !connected
         }
 
-        fun target(screen: ClaudeScreen) = if (fresh) screen.newChat else screen
+        fun target(screen: ClaudeScreen) = when {
+            fresh -> screen.newChat
+            finder != null -> null
+            else -> screen
+        }
     }
 
     // ---- what the car, the phone's screen and the helper ask for ----
 
-    /** Starts a conversation in a new chat, or in the one that was open last. */
-    fun start(fresh: Boolean) {
+    /** Starts a conversation in a new chat, the one that was open last, or the one called [title]. */
+    fun start(fresh: Boolean, title: String? = null) {
         if (busy) return
-        log("Start, " + if (fresh) "new chat" else "current chat")
+        val fresh = fresh && title == null
+        log("Start, " + if (fresh) "new chat" else if (title != null) "chosen chat" else "current chat")
         val trouble = when {
             !phone.claudeInstalled -> "The Claude app isn't installed"
             !phone.helperOn -> "When parked, turn on the helper in Talk to Claude"
@@ -116,7 +126,7 @@ class Talk(
         }
         if (trouble != null) return problem(trouble)
 
-        val chat = Chat(fresh).also { this.chat = it }
+        val chat = Chat(fresh, title).also { this.chat = it }
         stopped = false
         touchedBanner = false
         policy.reset(now())
@@ -203,7 +213,7 @@ class Talk(
             val alive = chat.alive(screen)
             val openFor = chat.openedAt?.let { now() - it }
             // For a new chat, voice mode left over from the previous one doesn't count.
-            val ours = chat.voice.pending || !chat.fresh
+            val ours = chat.voice.pending || (!chat.fresh && !chat.picked)
             if (openFor != null && ours && (alive || screen.voiceOpen)) {
                 log("Voice mode is open, " + if (screen.banner != null) "paused" else "microphone ${microphone()}")
                 chat.heard = alive
@@ -219,12 +229,19 @@ class Talk(
                 return false
             }
             if (openFor == null || openFor <= LET_CHAT_LOAD || chat.voice == Voice.ASSISTANT || screen.voiceOpen) continue
+            chat.finder?.let { finder ->
+                if (finder.step(screen)) {
+                    chat.finder = null
+                    chat.pickedAt = now()
+                }
+            }
+            if (chat.pickedAt?.let { now() - it <= LET_CHAT_LOAD } == true) continue
             val target = chat.target(screen) ?: continue
 
             // Android can accept a click that Claude ignores. Retry only while the requested composer
             // still shows its voice button, before we've ever seen or heard voice mode.
             val button = if (attempts < 3 && now() >= nextAttempt) target.voiceButton else null
-            val tryAssistant = chat.voice == Voice.NONE && age >= TRY_ASSISTANT_AFTER && phone.claudeIsAssistant
+            val tryAssistant = !chat.picked && chat.voice == Voice.NONE && age >= TRY_ASSISTANT_AFTER && phone.claudeIsAssistant
             if (button == null && !tryAssistant) continue
             if (chat.disconnected(refresh = true)) {
                 carLeft()

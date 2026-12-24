@@ -7,6 +7,7 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
+import android.os.Bundle
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
@@ -29,6 +30,7 @@ class HelperService : AccessibilityService() {
         instance = this
         Report.add("Helper on")
         app.talk.helperChanged()
+        app.coder.helperChanged()
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
@@ -47,12 +49,15 @@ class HelperService : AccessibilityService() {
         instance = null
         Report.add("Helper off")
         app.talk.helperChanged()
+        app.coder.helperChanged()
     }
 
     override fun onInterrupt() {}
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (event.packageName?.contentEquals(CLAUDE) == true) app.talk.claudeChanged()
+        if (event.packageName?.contentEquals(CLAUDE) != true) return
+        app.talk.claudeChanged()
+        app.lists.claudeChanged()
     }
 
     /** Copies what Claude is showing. Windows of other apps are skipped without being read. */
@@ -99,6 +104,7 @@ class HelperService : AccessibilityService() {
                 label = node.contentDescription?.toString().orEmpty(),
                 clickable = node.isClickable,
                 enabled = node.isEnabled,
+                editable = node.isEditable,
                 left = at.left,
                 top = at.top,
                 right = at.right,
@@ -118,6 +124,21 @@ class HelperService : AccessibilityService() {
 
     fun press(node: UiNode): Boolean =
         (node.source as? AccessibilityNodeInfo)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
+
+    /** Replaces the text in one of Claude's text boxes. */
+    fun type(node: UiNode, text: String): Boolean {
+        val target = node.source as? AccessibilityNodeInfo ?: return false
+        if (!target.isClaude || !target.isEditable) return false
+        val args = Bundle()
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        return try {
+            target.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        } catch (e: RuntimeException) {
+            Report.add("Couldn't type into Claude: ${e.javaClass.simpleName}")
+            false
+        }
+    }
 
     /** Gestures are global. Confirm the target still belongs to the active Claude window immediately before tapping. */
     fun touch(node: UiNode): Boolean {

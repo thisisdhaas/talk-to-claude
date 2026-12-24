@@ -75,9 +75,18 @@ class HandOffActivity : Activity() {
     }
 
     private fun openClaude() {
+        // This screen is showing, so Android lets the microphone service start now and keep the microphone later.
+        if (how == Opening.CODE && app.coder.busy && app.ears.permitted) ListenService.start(this)
         val current = if (how == Opening.CURRENT_CHAT) packageManager.getLaunchIntentForPackage(CLAUDE) else null
-        val intent = current ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://claude.ai/new")).setPackage(CLAUDE)
-        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val link = if (how == Opening.CODE) "https://claude.ai/code" else "https://claude.ai/new"
+        val intent = current ?: Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(CLAUDE)
+        try {
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: android.content.ActivityNotFoundException) {
+            if (how != Opening.CODE) throw e
+            Report.add("Claude doesn't open Code links, opening the app instead")
+            startActivity(checkNotNull(packageManager.getLaunchIntentForPackage(CLAUDE)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
         finishWith(true, "opened Claude")
     }
 
@@ -96,7 +105,7 @@ class HandOffActivity : Activity() {
     private fun finishWith(ok: Boolean, why: String) {
         if (done) return
         done = true
-        app.talk.handedOff(ok, why)
+        if (how == Opening.CODE) app.coder.handedOff(ok, why) else app.talk.handedOff(ok, why)
         if (how != Opening.ASSISTANT) return finish()
         // The assistant belongs to this screen for a moment, so don't vanish from under it.
         scope.launch {

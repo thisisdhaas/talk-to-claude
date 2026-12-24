@@ -1,7 +1,7 @@
 package personal.cartalk.core
 
-/** The ways this app opens Claude. */
-enum class Opening { NEW_CHAT, CURRENT_CHAT, ASSISTANT }
+/** The ways this app opens Claude. [CODE] opens Claude Code's list of sessions. */
+enum class Opening { NEW_CHAT, CURRENT_CHAT, ASSISTANT, CODE }
 
 /** The phone and the Claude app on it. */
 interface Phone {
@@ -23,6 +23,9 @@ interface Phone {
 
     /** Touches the middle of an element, for text that responds to touch but isn't marked as a button. */
     fun touch(node: UiNode): Boolean
+
+    /** Replaces what a text box holds. False if Android refused. */
+    fun type(node: UiNode, text: String): Boolean
     fun goBack()
 
     /** Brings Claude up. [Talk.handedOff] reports how that went. False if Android refused right away. */
@@ -68,4 +71,35 @@ interface Car {
 interface Options {
     /** Press "Tap to resume" for the driver. */
     var autoResume: Boolean
+
+    /** Read Claude's replies aloud in code sessions. */
+    var readAloud: Boolean
+}
+
+/** What one stretch of listening heard. */
+sealed interface Heard {
+    data class Words(val text: String) : Heard
+
+    /** Nobody spoke before the recognizer gave up waiting. */
+    data object Nothing : Heard
+    data class Failed(val why: String) : Heard
+}
+
+/** Speech recognition, for dictating to code sessions. */
+interface Ears {
+    /** The microphone permission is granted and a recognizer exists. */
+    val ready: Boolean
+
+    /** Listens until a pause. [partial] gets the words so far, for the car's screen. */
+    suspend fun listen(partial: (String) -> Unit): Heard
+
+    /** The session is over: let go of the microphone. Android won't give it back until the next session. */
+    fun release()
+}
+
+/** Text to speech. */
+interface Mouth {
+    /** Returns once it has been said, or [hush] cut it short. */
+    suspend fun say(text: String)
+    fun hush()
 }

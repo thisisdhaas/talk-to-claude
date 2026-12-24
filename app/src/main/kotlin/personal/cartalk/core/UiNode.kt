@@ -6,6 +6,8 @@ class UiNode(
     val label: String = "",
     val clickable: Boolean = false,
     val enabled: Boolean = true,
+    /** A text box, such as Claude's message box. */
+    val editable: Boolean = false,
     val left: Int = 0,
     val top: Int = 0,
     val right: Int = 0,

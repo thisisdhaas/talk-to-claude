@@ -40,6 +40,57 @@ class ClaudeScreen(roots: List<UiNode> = emptyList()) {
     /** Voice mode is open, going by controls that only voice mode has. */
     val voiceOpen get() = voiceWindows.isNotEmpty()
 
+    // ---- chats and code sessions by name ----
+
+    /** The button that opens Claude's side menu. */
+    val menuButton: UiNode? get() = all.firstOrNull { it.clickable && it.enabled && clean(it.label) in MENU }
+
+    /**
+     * The chats under "Recents" in Claude's side menu, newest first, or null when the menu isn't showing. Titles may be
+     * shown to the driver and kept in memory, never logged.
+     */
+    val recentChats: List<String>? by lazy {
+        val header = all.firstOrNull { clean(it.text) in RECENTS || clean(it.label) in RECENTS } ?: return@lazy null
+        rows().filter { it.first.top >= header.bottom }.map { it.second }.distinct().take(MAX_RECENTS)
+    }
+
+    /** The sessions on Claude Code's screen, newest first. Only meaningful while that screen is showing. */
+    val codeSessions: List<String> by lazy {
+        val box = composer
+        rows().filter { box == null || it.first.bottom <= box.top }.map { it.second }.distinct().take(MAX_RECENTS)
+    }
+
+    /** The row whose title is [title], as found in [recentChats] or [codeSessions]. */
+    fun item(title: String): UiNode? = rows().firstOrNull { it.second == title }?.first
+
+    /** List rows: wide clickable elements with a title that isn't one of Claude's own controls or menu entries. */
+    private fun rows(): List<Pair<UiNode, String>> {
+        val width = all.maxOfOrNull { it.right } ?: return emptyList()
+        return all.filter { it.clickable && it.enabled && !it.editable && it.width * 2 >= width && it.height > 0 }
+            .filter { row -> row.parent?.andParents()?.none { it.clickable && it.width * 2 >= width } ?: true }
+            .mapNotNull { row ->
+                val title = row.all().map { it.text.trim() }.firstOrNull { it.isNotEmpty() }
+                    ?: row.label.trim().takeIf { it.isNotEmpty() }
+                    ?: return@mapNotNull null
+                if (clean(title) in NOT_A_TITLE || row.controlName() != null) null else row to title
+            }
+    }
+
+    // ---- writing in a chat ----
+
+    /** The message box. The lowest one wins, as in [voiceButton]. */
+    val composer: UiNode? get() = all.filter { it.editable && it.enabled }.maxByOrNull { it.centerY }
+
+    val sendButton: UiNode? get() = lowest(SEND)
+
+    /** Claude is still answering, going by its stop control. Voice mode isn't open in a code session. */
+    val working: Boolean get() = !voiceOpen && all.any { clean(it.label) in WORKING }
+
+    /** Every piece of text on the screen in reading order, without the message box. For reading replies aloud. */
+    val texts: List<String> by lazy {
+        all.filter { !it.editable && it.text.isNotBlank() }.map { it.text.trim() }.toList()
+    }
+
     /** Only fixed control names may reach the report or Android log. Labels can contain chat titles. */
     fun describeButtons(): String = buildString {
         appendLine("  New chat: ${newChat != null}, voice: $voiceOpen, resume banner: ${banner != null}")
@@ -47,6 +98,8 @@ class ClaudeScreen(roots: List<UiNode> = emptyList()) {
             val name = node.controlName() ?: if (node.clickable) "(unknown)" else continue
             appendLine("  [${node.left},${node.top} ${node.width}x${node.height}] $name")
         }
+        appendLine("  Menu: ${menuButton != null}, recents: ${recentChats?.size}, rows: ${rows().size}")
+        appendLine("  Message box: ${composer != null}, send: ${sendButton != null}, working: $working")
     }
 
     private fun lowest(names: Set<String>): UiNode? =
@@ -63,6 +116,21 @@ class ClaudeScreen(roots: List<UiNode> = emptyList()) {
             "end conversation", "end chat", "exit", "exit voice mode", "leave voice mode", "close voice mode",
             "close voice", "close",
         )
+        private val MENU = setOf(
+            "open menu", "menu", "open navigation drawer", "navigation drawer", "open drawer", "open sidebar",
+            "sidebar", "show menu", "main menu",
+        )
+        private val RECENTS = setOf("recents", "recent", "recent chats")
+        private val SEND = setOf("send", "send message", "submit", "send prompt")
+        private val WORKING = setOf("stop response", "stop generating", "stop", "interrupt", "stop claude")
+
+        /** Side menu and Code screen entries that look like list rows but aren't chats or sessions. */
+        private val NOT_A_TITLE = setOf(
+            "new chat", "chats", "projects", "artifacts", "code", "settings", "recents", "recent", "starred",
+            "new session", "new task", "search", "help", "upgrade", "view all", "see all", "show more",
+        )
+        const val MAX_RECENTS = 5
+
         // The suffix can include the selected model or other variable text. Never log it.
         private fun voiceControl(label: String): String? = when {
             label == "audio output" -> "Audio output"
@@ -111,6 +179,8 @@ class ClaudeScreen(roots: List<UiNode> = emptyList()) {
             "copy message" -> "Copy message"
             "good response" -> "Good response"
             "bad response" -> "Bad response"
+            in MENU -> "Menu"
+            in SEND -> "Send"
             else -> voiceControl(name)
         }
     }

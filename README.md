@@ -1,11 +1,30 @@
 # Talk to Claude
 
+> This fork ([thisisdhaas/talk-to-claude](https://github.com/thisisdhaas/talk-to-claude)) adds the Chat and Code tabs
+> described below to [joshunrau/talk-to-claude](https://github.com/joshunrau/talk-to-claude). They live on the
+> `chat-and-code` branch and haven't been tried on a real phone yet. Build them yourself (see Build); there is no
+> release APK for them.
+
 An unofficial Android Auto tile for the Claude app. Tap it in your car and Claude's voice mode starts on your phone, on
 your own Claude subscription. No root, no API key, no internet permission.
 
-- Start a new chat or keep talking in the last one.
+The car shows two tabs:
+
+- **Chat**: a new chat or one of your last five, in Claude's voice mode.
+- **Code**: a new Claude Code session or one of your last five. Speak your message, then say "done" or pause for a few
+  seconds. The words show on the car's screen as you speak. The app types them into Claude, sends them and reads the
+  reply aloud, then listens for the next one. Say "scratch that" to start the message over. Press play to skip the
+  rest of a reply, pause to end.
+
+Also:
+
 - Presses "Tap to resume" for you when something interrupts Claude.
 - Put music on and Claude closes. Pause stops Claude and brings your music back.
+- **Refresh list** at the bottom of each tab reads your recent chats or sessions off Claude on the phone. The lists also
+  fill in whenever Claude shows them.
+
+> **The Code tab is a stopgap.** Claude has no live voice mode for code sessions yet. Once it does, the Code tab's
+> dictation and read-back go away and code sessions use Claude's own voice mode, like chats.
 
 > Early and lightly tested: one Pixel 11, one car. A Claude or Android Auto update can break it. Set it up and try it
 > while parked.
@@ -15,7 +34,7 @@ your own Claude subscription. No root, no API key, no internet permission.
 You need Android 10 or later, the Claude app and Android Auto.
 
 1. Install the APK from Releases, or build it yourself.
-2. Open **Talk to Claude** and turn on the helper. If the switch is greyed out: App info > three dots > **Allow
+2. Open **Talk to Claude**, turn on the helper and allow the microphone (only code sessions use it). If the switch is greyed out: App info > three dots > **Allow
    restricted settings**.
 3. In Android Auto's settings, tap **Version**, then **Version and permission info** 10 times. Then three dots >
    **Developer settings** > **Unknown sources**.
@@ -26,7 +45,12 @@ Keep the phone unlocked while you drive. Android's **Extend Unlock** can do that
 ## Privacy
 
 The helper uses Android's accessibility access to press buttons in Claude. That access is powerful, so the app looks
-only at Claude, stores nothing and can't go online.
+only at Claude and can't go online. It keeps the titles of your recent chats and code sessions in memory, to list them
+on the car, and never saves or logs them. In code sessions it reads Claude's reply off the screen to speak it.
+
+The microphone is used only during code sessions. Speech is recognized on the phone where Android supports it (Android
+13 and later with the offline speech pack). Otherwise Android's default recognizer is used, usually Google's, which may
+send the audio to Google. The setup screen says which.
 
 ## Build
 
