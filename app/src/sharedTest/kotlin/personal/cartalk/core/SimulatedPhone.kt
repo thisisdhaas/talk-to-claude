@@ -22,6 +22,7 @@ class SimulatedPhone(private val scope: CoroutineScope, private val now: () -> L
     override var locked = false
     override var screenOn = true
     override var autoResume = true
+    override var readAloud = true
     override var inPhoneCall = false
     var inCar = true
     var handsFree = true
@@ -186,6 +187,8 @@ class SimulatedPhone(private val scope: CoroutineScope, private val now: () -> L
         resumeVoice()
         return true
     }
+
+    override fun type(node: UiNode, text: String) = throw AssertionError("typed into a voice chat")
 
     override fun goBack() {
         backs++

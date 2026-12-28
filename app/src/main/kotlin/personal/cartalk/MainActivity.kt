@@ -1,5 +1,6 @@
 package personal.cartalk
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Typeface
@@ -18,6 +19,8 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import personal.cartalk.core.Coder
+import personal.cartalk.core.Kind
 import personal.cartalk.core.Talk.Phase
 
 /** Setup checklist, a test button and the problem report. */
@@ -28,6 +31,8 @@ class MainActivity : Activity() {
     private lateinit var checks: TextView
     private lateinit var status: TextView
     private lateinit var testButton: Button
+    private lateinit var codeButton: Button
+    private lateinit var codeStatus: TextView
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -55,6 +60,22 @@ class MainActivity : Activity() {
                     "No internet access, no account.",
             ),
         )
+        addView(
+            text(
+                "The car shows two tabs. Chat: a new chat or one of your recent ones, in Claude's voice mode. " +
+                    "Code: a new or recent Claude Code session. Speak, then say \"done\" or pause, and the app " +
+                    "types it into Claude, sends it and reads the reply aloud.",
+                14,
+            ),
+        )
+        addView(
+            text(
+                "The Code tab is a stopgap. Claude has no live voice mode for code sessions yet; once it does, " +
+                    "this part of the app goes away and code sessions use Claude's own voice mode.",
+                14,
+                bold = true,
+            ),
+        )
 
         addView(heading("Setup"))
         checks = text("").also(::addView)
@@ -80,12 +101,20 @@ class MainActivity : Activity() {
             },
         )
 
+        addView(button("Allow the microphone") { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) })
+        addView(text("Only for code sessions. Speech is recognized on the phone where Android supports it.", 14))
+
         addView(heading("Try it here first"))
         status = text("").also(::addView)
         testButton = button("") { if (talk.busy) talk.stop() else talk.start(fresh = true) }.also(::addView)
+        codeStatus = text("").also(::addView)
+        codeButton = button("") { if (app.coder.busy) app.coder.stop() else app.coder.start(null) }.also(::addView)
+        addView(button("Read my recent chats") { app.lists.refresh(Kind.CHAT) })
+        addView(button("Read my recent code sessions") { app.lists.refresh(Kind.CODE) })
 
         addView(heading("Options"))
         addView(toggle("Press \"Tap to resume\" for me", app.options.autoResume) { app.options.autoResume = it })
+        addView(toggle("Read code session replies aloud", app.options.readAloud) { app.options.readAloud = it })
 
         addView(heading("Something wrong?"))
         addView(
@@ -102,6 +131,7 @@ class MainActivity : Activity() {
         super.onResume()
         refreshing = scope.launch {
             launch { talk.state.collect { show() } }
+            launch { app.coder.state.collect { show() } }
             // The checklist changes without telling us.
             while (true) {
                 show()
@@ -125,6 +155,8 @@ class MainActivity : Activity() {
         checks.text = listOf(
             "${mark(app.phone.claudeInstalled)}  Claude app installed",
             "${mark(app.phone.helperOn)}  Helper turned on",
+            "${mark(app.ears.permitted)}  Microphone allowed (code sessions)",
+            if (app.ears.onDevice) "✓  Speech recognized on the phone" else "–  Speech goes to the phone's speech service",
             if (app.car.connected()) "✓  Connected to Android Auto" else "–  Not connected to Android Auto",
         ).joinToString("\n")
         val state = talk.state.value
@@ -136,6 +168,13 @@ class MainActivity : Activity() {
             Phase.IDLE -> state.detail.ifEmpty { "Ready" }
         }
         testButton.text = if (state.busy) "Stop" else "Talk to Claude"
+        val code = app.coder.state.value
+        codeStatus.text = when (code.phase) {
+            Coder.Phase.IDLE -> code.detail.ifEmpty { "Code session: ready" }
+            Coder.Phase.PROBLEM -> code.detail
+            else -> "Code session: ${code.phase.name.lowercase()}. ${code.detail}"
+        }
+        codeButton.text = if (code.busy) "Stop the code session" else "Start a code session"
     }
 
     private fun share() {

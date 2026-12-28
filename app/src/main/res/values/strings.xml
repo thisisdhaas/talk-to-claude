@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Talk to Claude</string>
-    <string name="helper_description">Starts voice mode in the Claude app and presses "Tap to resume" while you drive. It reads only the Claude app\'s screen, and this app has no internet access.</string>
+    <string name="helper_description">Starts voice mode in the Claude app and presses "Tap to resume" while you drive. In code sessions it types what you say into Claude and reads the reply aloud. It reads only the Claude app\'s screen, keeps nothing it reads apart from your recent chat titles, in memory only, and this app has no internet access.</string>
     <color name="night">#FF1F2A3A</color>
     <color name="sand">#FFF3E7D3</color>
     <color name="teal">#FF2F6F6B</color>
