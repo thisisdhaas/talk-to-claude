@@ -1,9 +1,9 @@
 # Talk to Claude
 
 > This fork ([thisisdhaas/talk-to-claude](https://github.com/thisisdhaas/talk-to-claude)) adds the Chat and Code tabs
-> described below to [joshunrau/talk-to-claude](https://github.com/joshunrau/talk-to-claude). They live on the
-> `chat-and-code` branch and haven't been tried on a real phone yet. Build them yourself (see Build); there is no
-> release APK for them.
+> described below to [joshunrau/talk-to-claude](https://github.com/joshunrau/talk-to-claude). Its APKs are in this
+> fork's [Releases](https://github.com/thisisdhaas/talk-to-claude/releases), from 0.8.0, and are early: lightly tried
+> at best. This fork signs with its own key, so uninstall an upstream build before installing one of these.
 
 An unofficial Android Auto tile for the Claude app. Tap it in your car and Claude's voice mode starts on your phone, on
 your own Claude subscription. No root, no API key, no internet permission.
